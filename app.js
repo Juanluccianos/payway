@@ -754,7 +754,7 @@ function shell(ruta, args) {
       <header class="top"><img class="marca-m" src="logo-negro.png" alt="Lucciano's"><div class="crumbs">${ruta.miga(...args)}</div>
         <a class="proc-pill" id="proc-pill" hidden></a>
         ${S.simulacion ? `<a class="sim-pill" href="${puede('admin') ? '#/admin' : '#/guia'}" title="No se manda nada a Shares hasta apagarlo en Configuración → Ajustes">${ICO.flask}Modo simulación</a>` : ''}
-        <label class="buscar">${ICO.search}<input id="buscar-global" placeholder="Buscar local, establecimiento o resumen…" aria-label="Buscar"><kbd>Ctrl K</kbd></label>
+        <label class="buscar">${ICO.search}<input id="buscar-global" placeholder="Buscar…" aria-label="Buscar local, establecimiento o resumen (Ctrl K)" title="Buscar local, establecimiento o resumen (Ctrl K)"></label>
         <button class="ibtn" id="b-actualizar" title="Actualizar">${ICO.refresh}</button></header>
       <main id="vista" class="entra"><div class="vacio"><span class="cargando"></span></div></main>
     </div></div>
