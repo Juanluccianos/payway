@@ -725,7 +725,7 @@ const RUTAS = [
   { re: /^#\/liq\/(\d+)$/, v: vistaLiquidacion, nav: 'meses', miga: () => 'Meses / <b>Liquidación</b>' },
   { re: /^#\/locales$/, v: vistaLocales, nav: 'locales', miga: () => 'Datos / <b>Locales y cuentas</b>' },
   { re: /^#\/admin$/, v: vistaAdmin, nav: 'admin', miga: () => 'Datos / <b>Configuración</b>' },
-  { re: /^#\/guia$/, v: vistaGuia, nav: 'guia', miga: () => '<b>Cómo se usa</b>' },
+  { re: /^#\/guia$/, v: vistaGuia, nav: 'guia', miga: () => '<b>Guía de uso</b>' },
   { re: /^#\/cuenta$/, v: vistaMiCuenta, nav: '', miga: () => '<b>Mi cuenta</b>' },
 ];
 
@@ -744,7 +744,7 @@ function shell(ruta, args) {
         <div class="grp-t">Datos</div>
         ${it('locales', '#/locales', 'store', 'Locales y cuentas', '<span class="cnt hot" data-cnt="sin_local"></span>')}
         ${puede('admin') ? it('admin', '#/admin', 'gear', 'Configuración') : ''}
-        ${it('guia', '#/guia', 'book', 'Cómo se usa')}
+        ${it('guia', '#/guia', 'book', 'Guía de uso')}
       </nav>
       <div class="me"><a class="av" href="#/cuenta" title="Mi cuenta">${esc(iniciales(S.user.nombre))}</a>
         <a class="who" href="#/cuenta"><b>${esc(S.user.nombre)}</b><small>${esc(rol)}</small></a>
@@ -1317,7 +1317,7 @@ async function vistaMiCuenta(el) {
 // ---------------------------------------------------------------------------
 async function vistaGuia(el) {
   const paso = (ic, n, t, d) => `<li><div class="num-paso">${ICO[ic]}<b>PASO ${n}</b></div><div class="t">${t}</div><p>${d}</p></li>`;
-  el.innerHTML = `<div class="encabezado"><div><h1>Cómo se usa</h1><p>Lo mismo que hacían los scripts de Python, pero desde el navegador y con todo a la vista.</p></div></div>
+  el.innerHTML = `<div class="encabezado"><div><h1>Guía de uso</h1><p>Lo mismo que hacían los scripts de Python, pero desde el navegador y con todo a la vista.</p></div></div>
     <div class="panel"><ol class="pasos-guia">
       ${paso('download', 1, 'Bajá los PDFs de Payway', 'Los “Resumen Mensual de Liquidaciones” de cada establecimiento (unos 130 por mes). Dejalos todos en una carpeta.')}
       ${paso('upload', 2, 'Arrastralos a la app', 'Todos juntos o la carpeta entera. Se leen en tu compu con pdf.js, sin IA: mismos criterios que extraer_payway.py. Los PDFs no se suben ni se guardan: solo viajan los datos.')}
