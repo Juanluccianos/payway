@@ -47,6 +47,7 @@ try { S.token = localStorage.getItem('payway_token'); } catch { /* sin storage *
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const plu = (n, uno, varios) => `${n} ${Number(n) === 1 ? uno : varios}`;   // plurales: "1 factura", "3 facturas"
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NIVEL = { carga: 1, aprobador: 2, admin: 3 };
 const puede = (rol) => S.user && NIVEL[S.user.rol] >= NIVEL[rol];
@@ -439,7 +440,7 @@ async function iniciarSubida(files, periodoSugerido = null) {
   const periodo = await new Promise((resolve) => {
     let listo = false;
     modal(`<h2>Procesar ${pdfs.length} PDF${pdfs.length === 1 ? '' : 's'} de Payway</h2>
-      <p class="muted">Se leen acá en tu compu (no se suben ni se guardan los PDFs: solo los datos), se controlan y quedan listas para Shares. ${otros ? `<br><b>${otros} archivo(s) que no son PDF se ignoran.</b>` : ''}</p>
+      <p class="muted">Se leen acá en tu compu (no se suben ni se guardan los PDFs: solo los datos), se controlan y quedan listas para Shares. ${otros ? `<br><b>${plu(otros, 'archivo', 'archivos')} que no son PDF se ignoran.</b>` : ''}</p>
       <div class="campo"><label for="p-mes">Mes de las liquidaciones</label><input type="month" id="p-mes" value="${esc(periodoSugerido || detectado || mesAnterior())}" max="2099-12"></div>
       ${detectado ? `<p class="ayuda" style="margin-top:-6px">Por el nombre de los archivos parecen de <b>${esc(nombreMes(detectado))}</b>.</p>` : ''}
       <div class="acciones" style="margin-top:16px"><button class="btn btn-acento btn-grande" id="p-ok">${ICO.play}Procesar</button><button class="btn" id="p-no">Cancelar</button></div>`, {
@@ -548,8 +549,8 @@ function mostrarResultadoCorrida(periodo, res) {
   const sinLocal = {};
   for (const r of res.revisar) if (r.problemas.some(x => x.codigo === 'SIN_LOCAL')) (sinLocal[r.direccion] = sinLocal[r.direccion] || []).push(r.archivo);
   const otros = res.revisar.filter(r => !r.problemas.some(x => x.codigo === 'SIN_LOCAL') || r.problemas.length > 1);
-  modal(`<div class="res-cab ${hayErr ? 'mal' : 'bien'}">${hayErr ? ICO.alert : ICO.check}<div><h2>${p.cancelar ? 'Corrida detenida' : hayErr ? `Terminó: ${res.noLeidos.length + res.revisar.length} PDF(s) para corregir` : 'Terminó: todo OK'}</h2>
-      <p>${p.hechos} de ${p.total} PDF(s) en ${p.segundos} s · <b>${p.listas}</b> listas para Shares${p.duplicados ? ` · ${p.duplicados} ya estaban cargadas` : ''}</p></div></div>
+  modal(`<div class="res-cab ${hayErr ? 'mal' : 'bien'}">${hayErr ? ICO.alert : ICO.check}<div><h2>${p.cancelar ? 'Corrida detenida' : hayErr ? `Terminó: ${plu(res.noLeidos.length + res.revisar.length, 'PDF', 'PDFs')} para corregir` : 'Terminó: todo OK'}</h2>
+      <p>${p.hechos} de ${plu(p.total, 'PDF', 'PDFs')} en ${p.segundos} s · <b>${p.listas}</b> listas para Shares${p.duplicados ? ` · ${p.duplicados} ya estaban cargadas` : ''}</p></div></div>
     ${Object.keys(sinLocal).length ? `<h3 class="res-h">Locales sin cuenta de comisiones</h3><ul class="corregir">${Object.entries(sinLocal).map(([dir, arch]) => filaCorregir({ archivos: arch, titulo: `Dirección en el PDF: ${dir || '(vacía)'}`, motivo: `Esta dirección no está en la lista de locales (${arch.length} PDF). Asignale la cuenta y se arreglan todos juntos.`, acciones: puede('aprobador') ? `<button class="btn btn-chico btn-negro" data-asig="${esc(dir)}">Asignar cuenta</button>` : '' })).join('')}</ul>` : ''}
     ${otros.length ? `<h3 class="res-h">No cerró algún control</h3><ul class="corregir">${otros.map(r => filaCorregir({ archivos: [r.archivo], sub: `${r.direccion || ''} · ${$$m(r.total)}`, motivo: r.problemas.filter(x => x.codigo !== 'SIN_LOCAL').map(x => x.mensaje).join(' '), acciones: `<a class="btn btn-chico" href="#/liq/${r.id}">Ver</a>` })).join('')}</ul>` : ''}
     ${res.noLeidos.length ? `<h3 class="res-h">No se pudieron leer</h3><ul class="corregir">${res.noLeidos.map(r => filaCorregir({ archivos: [r.archivo], motivo: r.mensaje })).join('')}</ul><p class="ayuda">Revisá que sean “Resumen Mensual de Liquidaciones” de Payway y volvé a arrastrar solo esos.</p>` : ''}
@@ -571,8 +572,8 @@ async function enviarAShares(periodo, ids, { titulo } = {}) {
   const yo = await api('/api/yo').catch(() => null);
   if (yo) S.simulacion = yo.modo_simulacion;
   const ok = await confirmar(S.simulacion
-    ? `Modo SIMULACIÓN prendido: se arma cada comprobante y se controla, pero NO se manda nada a Shares.\n\n${ids.length} liquidación(es). Para cargar de verdad, apagá la simulación en Configuración → Ajustes.`
-    : `Se van a cargar ${ids.length} liquidación(es) en Shares como comprobantes de Banco Macro / Nación.\nLas que ya existan en Shares vuelven con 409 y quedan marcadas, no se duplican.`,
+    ? `Modo SIMULACIÓN prendido: se arma cada comprobante y se controla, pero no se envía nada a Shares.\n\n${plu(ids.length, 'liquidación', 'liquidaciones')}. Para cargar de verdad, apagá la simulación en Configuración → Ajustes.`
+    : `Se van a cargar ${plu(ids.length, 'liquidación', 'liquidaciones')} en Shares como comprobantes de Banco Macro / Nación.\nLas que ya existan en Shares vuelven con 409 y quedan marcadas, no se duplican.`,
     { titulo: titulo || (S.simulacion ? 'Simular envío a Shares' : 'Enviar a Shares'), boton: S.simulacion ? 'Simular' : `Enviar ${ids.length}` });
   if (!ok) return;
   Object.assign(PROC, { activo: true, tipo: 'shares', periodo, total: ids.length, hechos: 0, cargadas: 0, ya_existian: 0, simuladas: 0, errores: 0, cancelar: false, inicio: Date.now(), actuales: [], ultimos: [] });
@@ -612,7 +613,7 @@ async function enviarAShares(periodo, ids, { titulo } = {}) {
     pintarProceso();
     refrescoVivo(periodo);
     if (espera && !fatal && !PROC.cancelar) {
-      if (++pausas > 15) { fatal = `Shares sigue pidiendo pausa (HTTP 429). Quedaron ${cola.length} sin mandar: volvé a tocar “Enviar a Shares” en un rato y siguen desde ahí.`; break; }
+      if (++pausas > 15) { fatal = `Shares sigue pidiendo pausa (HTTP 429). Quedaron ${cola.length} sin mandar: volvé a tocar “Enviar a Shares” en unos minutos y continúan desde ese punto.`; break; }
       for (let s = espera; s > 0 && !PROC.cancelar; s--) {
         PROC.actuales = [`Shares pidió una pausa: sigo en ${s} s (faltan ${cola.length})`]; pintarProceso();
         await new Promise(ok => setTimeout(ok, 1000));
@@ -629,7 +630,7 @@ async function enviarAShares(periodo, ids, { titulo } = {}) {
       <p>${p.hechos} de ${p.total} en ${p.segundos} s · <b>${p.cargadas}</b> cargadas${p.ya_existian ? ` · ${p.ya_existian} ya existían` : ''}${p.simuladas ? ` · ${p.simuladas} simuladas` : ''}</p></div></div>
     ${fatal ? `<ul class="corregir">${filaCorregir({ titulo: 'Problema de conexión con Shares', motivo: fatal })}</ul>` : ''}
     ${errores.length ? `<h3 class="res-h">Shares no las aceptó</h3><ul class="corregir">${errores.map(x => filaCorregir({ archivos: [liqDe(x.id)?.archivo_nombre], sub: `${x.direccion || ''} · ${x.ref || ''}${x.http_status ? ' · HTTP ' + x.http_status : ''}`, motivo: x.message || 'Error sin detalle', acciones: `<a class="btn btn-chico" href="#/liq/${x.id}">Ver</a>` })).join('')}</ul>
-      <p class="ayuda">Corregí lo que dice Shares y volvé a tocar “Enviar a Shares”: se reenvían solo las que dieron error.</p>` : ''}
+      <p class="ayuda">Corregí lo que dice Shares y volvé a tocar “Enviar a Shares”: se reenvían únicamente las que dieron error.</p>` : ''}
     <div class="acciones" style="margin-top:18px;justify-content:flex-end"><button class="btn btn-acento" data-cerrar>Entendido</button></div>`, {
     ancho: true, alMontar: (el, cerrar) => { $('[data-cerrar]', el).onclick = cerrar; $$('a[href^="#/liq/"]', el).forEach(a => a.addEventListener('click', cerrar)); },
   });
@@ -670,7 +671,7 @@ function pintarProceso() {
     <div class="proc-chips">${chips.filter(([n, v]) => n === 'ok' || v).map(([n, v, t]) => `<span class="pc pc-${n}"><b>${v}</b> ${t}</span>`).join('')}</div>
     <div class="proc-ahora">${p.actuales.length ? `<span class="muted">${p.tipo === 'shares' ? 'Enviando' : 'Leyendo'}:</span> ${p.actuales.map(n => `<span class="mono">${esc(n)}</span>`).join(' · ')}` : '&nbsp;'}</div>
     ${p.ultimos.length ? `<ul class="proc-ult">${p.ultimos.map(u => `<li class="pu-${u.estado}">${ICON_EST[u.estado] || ''}<span class="mono">${esc(u.archivo)}</span>${u.detalle ? `<small>${esc(u.detalle.length > 110 ? u.detalle.slice(0, 110) + '…' : u.detalle)}</small>` : ''}</li>`).join('')}</ul>` : ''}
-    <p class="ayuda" style="margin:8px 0 0">${p.tipo === 'shares' ? 'Los errores te los muestro juntos al final.' : 'Seguí trabajando tranquilo; lo que haya que corregir te lo muestro todo junto al final. No cierres esta pestaña.'}</p></div>`;
+    <p class="ayuda" style="margin:8px 0 0">${p.tipo === 'shares' ? 'Los errores se muestran juntos al final.' : 'Podés seguir trabajando; lo que haya que corregir se muestra junto al final. No cierres esta pestaña.'}</p></div>`;
   const bc = $('#b-cortar'); if (bc) bc.onclick = () => { PROC.cancelar = true; bc.disabled = true; bc.textContent = 'Deteniendo…'; };
 }
 
@@ -691,7 +692,7 @@ async function vistaLogin() {
   }
   $('#app').innerHTML = `<div class="login">
     <div class="login-arte"><img src="logo-negro.png" alt="Lucciano's">
-      <div class="login-txt"><h2>Las liquidaciones de Payway, a Shares en un rato.</h2><p>Arrastrás los PDFs del mes, se leen solos, se controla que cada uno cuadre y se cargan en Shares. Si algo falla, te dice cuál y por qué.</p></div>
+      <div class="login-txt"><h2>Las liquidaciones de Payway, cargadas en Shares.</h2><p>Arrastrás los PDFs del mes, se leen automáticamente, se controla que cada uno cuadre y se cargan en Shares. Si algo falla, te dice cuál y por qué.</p></div>
       <div class="pasos"><span>${ICO.upload}130 PDFs de un saque</span><span>${ICO.shield}Controles</span><span>${ICO.alert}Errores al final</span><span>${ICO.send}Va a Shares</span></div></div>
     <div class="login-form"><form id="f-login">
       <h1>${setup ? 'Primer ingreso' : 'Ingresar'}</h1>
@@ -755,7 +756,7 @@ function shell(ruta, args) {
     <div style="min-width:0">
       <header class="top"><img class="marca-m" src="logo-negro.png" alt="Lucciano's"><div class="crumbs">${ruta.miga(...args)}</div>
         <a class="proc-pill" id="proc-pill" hidden></a>
-        ${S.simulacion ? `<a class="sim-pill" href="${puede('admin') ? '#/admin' : '#/guia'}" title="No se manda nada a Shares hasta apagarlo en Configuración → Ajustes">${ICO.flask}Modo simulación</a>` : ''}
+        ${S.simulacion ? `<a class="sim-pill" href="${puede('admin') ? '#/admin' : '#/guia'}" title="No se envía nada a Shares hasta apagarlo en Configuración → Ajustes">${ICO.flask}Modo simulación</a>` : ''}
         <label class="buscar">${ICO.search}<input id="buscar-global" placeholder="Buscar…" aria-label="Buscar local, establecimiento o resumen (Ctrl K)" title="Buscar local, establecimiento o resumen (Ctrl K)"></label>
         <button class="ibtn" id="b-actualizar" title="Actualizar">${ICO.refresh}</button></header>
       <main id="vista" class="entra"><div class="vacio"><span class="cargando"></span></div></main>
@@ -802,7 +803,7 @@ async function router() {
       const q = await api('/api/liquidaciones?q=' + encodeURIComponent(bg.value.trim()));
       if (!q.liquidaciones.length) { toast('No encontré nada con eso.', true); return; }
       if (q.liquidaciones.length === 1) { location.hash = '#/liq/' + q.liquidaciones[0].id; return; }
-      modal(`<h2>${q.liquidaciones.length} resultado(s)</h2><div class="tabla-wrap"><table><thead><tr><th>Mes</th><th>Local</th><th>Est. - Resumen</th><th>Estado</th><th class="num">Total</th></tr></thead><tbody>
+      modal(`<h2>${plu(q.liquidaciones.length, 'resultado', 'resultados')}</h2><div class="tabla-wrap"><table><thead><tr><th>Mes</th><th>Local</th><th>Est. - Resumen</th><th>Estado</th><th class="num">Total</th></tr></thead><tbody>
         ${q.liquidaciones.map(f => `<tr class="click" data-id="${f.id}"><td>${esc(NombreMes(f.periodo))}</td><td>${esc(f.direccion)}</td><td class="mono small">${esc(refLiq(f))}</td><td>${badgeEstado(f.estado)}</td><td class="num">${$$m(f.total_descuento)}</td></tr>`).join('')}</tbody></table></div>`,
       { ancho: true, alMontar: (el, cerrar) => $$('tr[data-id]', el).forEach(tr => tr.onclick = () => { cerrar(); location.hash = '#/liq/' + tr.dataset.id; }) });
     } catch (er) { toast(er.message, true); }
@@ -860,7 +861,7 @@ async function vistaInicio(el) {
   el.innerHTML = `<div class="encabezado"><div><h1>${saludo}, ${esc(String(S.user.nombre).split(' ')[0])}</h1><p>Cargá en Shares las liquidaciones mensuales de Payway (Banco Macro y Nación) de todos los locales.</p></div></div>
     ${zonaDrop()}
     ${ult ? `<div class="kpis" style="margin-top:16px">
-      <a class="kpi" href="#/mes/${ult.periodo}"><div class="et">Último mes</div><div class="val">${esc(NombreMes(ult.periodo))}</div><div class="sub">${ult.n} PDF(s) · ${ult.estado === 'cerrado' ? 'cerrado' : 'abierto'}</div></a>
+      <a class="kpi" href="#/mes/${ult.periodo}"><div class="et">Último mes</div><div class="val">${esc(NombreMes(ult.periodo))}</div><div class="sub">${plu(ult.n, 'PDF', 'PDFs')} · ${ult.estado === 'cerrado' ? 'cerrado' : 'abierto'}</div></a>
       <a class="kpi ${ult.excepciones ? 'alerta' : ''}" href="#/mes/${ult.periodo}?f=excepcion"><div class="et">Para revisar</div><div class="val">${ult.excepciones || 0}</div><div class="sub">${ult.errores_shares ? ult.errores_shares + ' con error de Shares' : 'controles que no cerraron'}</div></a>
       <a class="kpi ${ult.listas ? 'ok' : ''}" href="#/mes/${ult.periodo}?f=lista"><div class="et">Listas para Shares</div><div class="val">${ult.listas || 0}</div><div class="sub">esperando el envío</div></a>
       <a class="kpi" href="#/mes/${ult.periodo}?f=cargada"><div class="et">Cargadas en Shares</div><div class="val">${ult.cargadas || 0}</div><div class="sub">${$$corto(ult.total_cargado)}</div></a>
@@ -951,7 +952,7 @@ function pintarMes(el, soloDatos = false) {
   for (const r of nl) corr.push(filaCorregir({ archivos: [r.archivo], sub: 'no se pudo leer (última corrida)', motivo: r.mensaje }));
   if (corr.length) al.push(`<div class="panel panel-corregir"><div class="panel-titulo"><h2>${ICO.alert}Para corregir <span class="cnt-corr">${nPdf} PDF${nPdf === 1 ? '' : 's'}</span></h2>${nl.length ? '<button class="btn btn-chico btn-ghost" id="b-olvidar">Ocultar los no leídos</button>' : ''}</div><ul class="corregir">${corr.join('')}</ul></div>`);
   else if (L.length && !L.some(f => ['lista', 'excepcion', 'error_shares'].includes(f.estado))) al.push(`<div class="aviso-mes ok">${ICO.check}<div><b>Todo cargado.</b> No queda nada pendiente en este mes.</div></div>`);
-  if (S.simulacion && listas.length && puede('aprobador')) al.push(`<div class="aviso-mes sim">${ICO.flask}<div><b>Modo simulación prendido:</b> “Simular envío” arma y controla cada comprobante, pero no manda nada a Shares. ${puede('admin') ? '<a href="#/admin">Apagarlo en Configuración → Ajustes</a> cuando quieras cargar de verdad.' : 'Pedile a un admin que lo apague para cargar de verdad.'}</div></div>`);
+  if (S.simulacion && listas.length && puede('aprobador')) al.push(`<div class="aviso-mes sim">${ICO.flask}<div><b>Modo simulación prendido:</b> “Simular envío” arma y controla cada comprobante, pero no manda nada a Shares. ${puede('admin') ? '<a href="#/admin">Apagarlo en Configuración → Ajustes</a> cuando quieras cargar de verdad.' : 'Solicitá a un administrador que lo desactive para cargar en Shares.'}</div></div>`);
   $('#mes-alerta').innerHTML = al.join('');
   // Conexiones
   const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = () => fn(b); };
@@ -959,7 +960,7 @@ function pintarMes(el, soloDatos = false) {
   on('b-enviar', () => enviarAShares(periodo, listas.map(f => f.id)));
   on('b-excel', (b) => conBoton(b, () => exportarExcel(periodo)));
   on('b-reval', (b) => conBoton(b, async () => { const r = await api(`/api/lotes/${periodo}/revalidar`, { method: 'POST' }); toast(`Controladas ${r.revisadas}: ${r.cambiaron} cambiaron de estado.`); await recargarMes(); }));
-  on('b-cerrar', async (b) => { const pend = L.filter(f => !['cargada', 'excluida'].includes(f.estado)).length; if (!await confirmar(pend ? `Quedan ${pend} liquidación(es) sin cargar. Cerrado no se pueden subir PDFs ni enviar hasta reabrirlo.` : 'Cerrado no se pueden subir PDFs ni enviar hasta reabrirlo.', { boton: 'Cerrar mes' })) return; conBoton(b, async () => { await api(`/api/lotes/${periodo}/cerrar`, { method: 'POST' }); await recargarMes(); router(); }); });
+  on('b-cerrar', async (b) => { const pend = L.filter(f => !['cargada', 'excluida'].includes(f.estado)).length; if (!await confirmar(pend ? `Quedan ${plu(pend, 'liquidación', 'liquidaciones')} sin cargar. Cerrado no se pueden subir PDFs ni enviar hasta reabrirlo.` : 'Cerrado no se pueden subir PDFs ni enviar hasta reabrirlo.', { boton: 'Cerrar mes' })) return; conBoton(b, async () => { await api(`/api/lotes/${periodo}/cerrar`, { method: 'POST' }); await recargarMes(); router(); }); });
   on('b-reabrir', (b) => conBoton(b, async () => { await api(`/api/lotes/${periodo}/reabrir`, { method: 'POST' }); router(); }));
   on('b-olvidar', () => { noLeidos.set(periodo, []); pintarMes(el, true); });
   $$('[data-asig]', el).forEach(b => b.onclick = () => modalLocal({ direccion: b.dataset.asig }, recargarMes));
@@ -987,11 +988,11 @@ function pintarTabla() {
     return `<tr class="click" data-id="${f.id}">
       <td><b>${esc(nombreLocal(f))}</b><small class="sub-celda">${esc(f.direccion || '')}${f.codigo_concepto ? ' · ' + f.codigo_concepto : ''}</small></td>
       <td class="mono small">${esc(f.nro_establecimiento)}<small class="sub-celda">${esc(f.nro_resumen)} · ${esc(String(f.banco || '').replace(/^BANCO (DE LA )?/, '').slice(0, 18))}</small></td>
-      <td>${badgeEstado(f.estado)}${errs.length ? `<small class="sub-celda txt-neg" title="${esc(errs.map(e => e.mensaje).join('\n'))}">${esc(errs[0].mensaje.slice(0, 54))}${errs[0].mensaje.length > 54 ? '…' : ''}</small>` : avs.length ? `<small class="sub-celda" title="${esc(avs.map(e => e.mensaje).join('\n'))}">${ICO.info.replace('class="i"', 'class="i mini"')} ${avs.length} aviso(s)</small>` : ''}</td>
+      <td>${badgeEstado(f.estado)}${errs.length ? `<small class="sub-celda txt-neg" title="${esc(errs.map(e => e.mensaje).join('\n'))}">${esc(errs[0].mensaje.slice(0, 54))}${errs[0].mensaje.length > 54 ? '…' : ''}</small>` : avs.length ? `<small class="sub-celda" title="${esc(avs.map(e => e.mensaje).join('\n'))}">${ICO.info.replace('class="i"', 'class="i mini"')} ${plu(avs.length, 'aviso', 'avisos')}</small>` : ''}</td>
       <td class="num"><b>${$$m(f.total_descuento)}</b></td><td class="num">${$$m(comis(f))}</td><td class="num">${$$m(ret(f))}</td><td class="num">${$$m(f.percep_iva)}</td><td>${sh}</td></tr>`;
   }).join('') || `<tr><td colspan="8" class="vacio">${L.length ? 'Nada con este filtro.' : 'Todavía no hay liquidaciones en este mes.'}</td></tr>`;
   const tot = (fn) => vis.filter(f => f.estado !== 'excluida').reduce((a, f) => a + fn(f), 0);
-  $('#tf').innerHTML = vis.length ? `<tr><td colspan="3"><b>${vis.length} liquidación(es)</b></td><td class="num"><b>${$$m(tot(f => Number(f.total_descuento) || 0))}</b></td><td class="num"><b>${$$m(tot(comis))}</b></td><td class="num"><b>${$$m(tot(ret))}</b></td><td class="num"><b>${$$m(tot(f => Number(f.percep_iva) || 0))}</b></td><td></td></tr>` : '';
+  $('#tf').innerHTML = vis.length ? `<tr><td colspan="3"><b>${plu(vis.length, 'liquidación', 'liquidaciones')}</b></td><td class="num"><b>${$$m(tot(f => Number(f.total_descuento) || 0))}</b></td><td class="num"><b>${$$m(tot(comis))}</b></td><td class="num"><b>${$$m(tot(ret))}</b></td><td class="num"><b>${$$m(tot(f => Number(f.percep_iva) || 0))}</b></td><td></td></tr>` : '';
   $$('#tb tr[data-id]').forEach(tr => tr.onclick = () => { location.hash = '#/liq/' + tr.dataset.id; });
 }
 
@@ -1116,13 +1117,13 @@ async function modalLocal(local, alGuardar) {
   await cuentasComisiones().catch(() => null);
   const com = (S.cuentas || []).filter(c => /COMISION/i.test(c.denominacion));
   modal(`<h2>${local.id ? 'Editar local' : 'Asignar cuenta al local'}</h2>
-    <p class="muted">La dirección tiene que ser <b>tal cual sale en el PDF</b> (no importan mayúsculas ni espacios). Al guardar, se vuelven a controlar solas las liquidaciones de esa dirección que no se cargaron.</p>
+    <p class="muted">La dirección tiene que ser <b>tal cual sale en el PDF</b> (no importan mayúsculas ni espacios). Al guardar, se vuelven a controlar automáticamente las liquidaciones de esa dirección que no se cargaron.</p>
     <form id="f-loc">
       <div class="campo"><label>Dirección en el PDF</label><input name="direccion" class="mono" required value="${esc(local.direccion || '')}"></div>
       <div class="fila"><div class="campo"><label>Cuenta de comisiones (código Shares)</label><input name="codigo_concepto" class="mono" required inputmode="numeric" list="dl-com" value="${esc(local.codigo_concepto || '')}" placeholder="Ej.: 432022"></div>
         <div class="campo"><label>Nombre corto (opcional)</label><input name="alias" value="${esc(local.alias || '')}" placeholder="Ej.: Galerías Pacífico"></div></div>
       <datalist id="dl-com">${com.map(c => `<option value="${c.codigo_concepto}">${esc(c.denominacion)}</option>`).join('')}</datalist>
-      <div class="campo"><label>Denominación</label><input name="denominacion" id="loc-den" value="${esc(local.denominacion || '')}" placeholder="Se completa sola si la cuenta está sincronizada"></div>
+      <div class="campo"><label>Denominación</label><input name="denominacion" id="loc-den" value="${esc(local.denominacion || '')}" placeholder="Se completa automáticamente si la cuenta está sincronizada"></div>
       ${!com.length ? `<p class="ayuda">${ICO.info} No hay cuentas sincronizadas de Shares todavía: escribí el código a mano o sincronizalas en Locales.</p>` : ''}
       <div class="acciones" style="margin-top:12px"><button class="btn btn-negro" type="submit">Guardar</button>${local.id ? '<button class="btn btn-rojo" type="button" id="loc-del">Desactivar</button>' : ''}</div></form>`, {
     alMontar: (el, cerrar) => {
@@ -1134,7 +1135,7 @@ async function modalLocal(local, alGuardar) {
           const body = Object.fromEntries(new FormData(e.target));
           const r = await api(local.id ? '/api/locales/' + local.id : '/api/locales', { method: local.id ? 'PUT' : 'POST', body });
           cerrar();
-          toast(`Guardado${r.revalidadas ? `: se controlaron ${r.revalidadas} liquidación(es), ${r.cambiaron} cambiaron` : ''}.`);
+          toast(`Guardado${r.revalidadas ? `: se controlaron ${plu(r.revalidadas, 'liquidación', 'liquidaciones')}, ${r.cambiaron} cambiaron` : ''}.`);
           if (alGuardar) await alGuardar();
           pintarNavMeses();
         });
@@ -1150,7 +1151,7 @@ async function vistaLocales(el) {
   el.innerHTML = `<div class="encabezado"><div><h1>Locales y cuentas</h1><p>Cada dirección del PDF va a una cuenta de comisiones de Shares (era el diccionario CONCEPTOS del script). Si aparece un local nuevo, se asigna acá una vez y queda para siempre.</p></div>
       <div class="acciones">${puede('aprobador') ? `<button class="btn" id="b-sync">${ICO.refresh}Sincronizar cuentas de Shares</button><button class="btn btn-negro" id="b-nuevo">Nuevo local</button>` : ''}</div></div>
     ${r.sin_local.length ? `<div class="panel" style="margin-bottom:16px;border-color:var(--neg)"><div class="panel-titulo"><h2 class="txt-neg">Direcciones sin cuenta</h2><span class="ayuda">Aparecieron en PDFs y no están en la lista</span></div>
-      <ul class="feed">${r.sin_local.map(x => `<li><div style="min-width:0"><div class="t mono">${esc(x.direccion)}</div><div class="d">${x.n} PDF(s) para revisar · ${esc(NombreMes(x.periodo))}</div></div><div></div>${puede('aprobador') ? `<button class="btn btn-chico btn-negro" data-asig="${esc(x.direccion)}">Asignar cuenta</button>` : ''}</li>`).join('')}</ul></div>` : ''}
+      <ul class="feed">${r.sin_local.map(x => `<li><div style="min-width:0"><div class="t mono">${esc(x.direccion)}</div><div class="d">${plu(x.n, 'PDF', 'PDFs')} para revisar · ${esc(NombreMes(x.periodo))}</div></div><div></div>${puede('aprobador') ? `<button class="btn btn-chico btn-negro" data-asig="${esc(x.direccion)}">Asignar cuenta</button>` : ''}</li>`).join('')}</ul></div>` : ''}
     <div class="panel"><div class="cola-bar"><label class="campo-buscar">${ICO.search}<input id="q-loc" placeholder="Buscar dirección, cuenta o nombre"></label><span class="small muted">${r.locales.filter(l => l.activo).length} activos</span></div>
       <div class="tabla-wrap"><table><thead><tr><th>Local</th><th>Dirección en el PDF</th><th>Cuenta</th><th class="num">PDFs</th><th>Último mes</th><th></th></tr></thead><tbody id="tb-loc"></tbody></table></div></div>`;
   const pintar = () => {
@@ -1178,7 +1179,7 @@ async function adminSalud(el) {
   el.innerHTML = saludHtml([
     { titulo: 'Conexiones', filas: [
       { ok: s.shares, t: 'Shares', det: 'Carga de las liquidaciones', accion: '<button class="btn btn-chico" data-probar="shares">Probar</button>', err: s.shares ? '' : 'Faltan SHARES_USERNAME y SHARES_PASSWORD en el Worker' },
-      { ok: !S.simulacion, txtNo: 'Simulación', t: 'Envío a Shares', det: S.simulacion ? 'Modo simulación: se arma y controla todo, pero no se manda nada (se apaga en Ajustes)' : 'Activo: “Cargar en Shares” manda de verdad' },
+      { ok: !S.simulacion, txtNo: 'Simulación', t: 'Envío a Shares', det: S.simulacion ? 'Modo simulación: se arma y controla todo, pero no se envía nada (se desactiva en Ajustes)' : 'Activo: “Cargar en Shares” manda de verdad' },
     ] },
     { titulo: 'Datos', filas: [
       { ok: s.locales > 0, t: 'Locales', det: `${s.locales} activos` },
@@ -1219,7 +1220,7 @@ async function adminAjustes(el) {
   el.innerHTML = CFG_UI.map(it => `<div class="cfg-row"><div><div class="t">${esc(it.t)}</div><div class="d">${esc(it.d)}</div></div><div class="cfg-ctrl">
     ${it.tipo === 'switch' ? `<label class="switch"><input type="checkbox" data-sw="${it.k}" ${cfg[it.k] ? 'checked' : ''}><span></span></label><span class="sw-txt" data-swtxt="${it.k}">${esc(cfg[it.k] ? it.si : it.no)}</span>`
       : `<span class="muted">${it.pre || ''}</span><input type="number" data-num="${it.k}" value="${esc(cfg[it.k])}" min="0" step="${it.step || 1}" style="width:110px">`}</div></div>`).join('')
-    + '<p class="small muted" style="margin-top:14px">Los cambios se guardan solos y quedan en Auditoría.</p>';
+    + '<p class="small muted" style="margin-top:14px">Los cambios se guardan automáticamente y quedan en Auditoría.</p>';
   $$('[data-sw]', el).forEach(c => c.onchange = async () => {
     const it = CFG_UI.find(x => x.k === c.dataset.sw);
     const msg = c.checked ? it.confirmarSi : it.confirmarNo;
@@ -1332,10 +1333,10 @@ async function vistaGuia(el) {
         <p>En ningún lado: quedan en tu compu, donde los bajaste de Payway. La app lee cada PDF en el navegador y manda solo los datos (y una huella para reconocerlo).</p>
         <p>Cuando algo no cierra, cada error arranca con el <b>nombre del archivo</b>: hacés clic y se copia, para pegarlo en el buscador de la carpeta y abrirlo vos.</p>
         <h2 style="margin:16px 0 10px">¿Qué pasa si subo dos veces el mismo PDF?</h2>
-        <p>Nada: la app reconoce el par <b>establecimiento + N° de resumen</b> y avisa “ya estaba registrada”. Y aunque se mandara dos veces a Shares, Shares contesta 409 por el <span class="mono">id_referencia_externa</span> (<span class="mono">PAYWAY-establecimiento-resumen</span>, el mismo que usaba el script).</p></div>
+        <p>Nada: la app reconoce el par <b>establecimiento + N° de resumen</b> y avisa “ya estaba registrada”. Y aunque se enviara dos veces a Shares, Shares contesta 409 por el <span class="mono">id_referencia_externa</span> (<span class="mono">PAYWAY-establecimiento-resumen</span>, el mismo que usaba el script).</p></div>
       <div class="panel panel-pad guia-txt"><h2 style="margin-bottom:10px">Qué significa cada error</h2>
         <p><b>SIN_LOCAL</b> · la dirección del PDF no tiene cuenta de comisiones. Asignala (botón “Asignar cuenta”) y se vuelve a controlar sola.</p>
-        <p><b>NO_CUADRA</b> · los ítems no suman el Total Descuento: falta leer algún concepto del desglose. Abrí el PDF y avisale a Juan.</p>
+        <p><b>NO_CUADRA</b> · los ítems no suman el Total Descuento: falta leer algún concepto del desglose. Abrí el PDF e informalo a contabilidad.</p>
         <p><b>JURIS_NO_MAPEADA</b> · retención de IIBB de una provincia que no tiene cuenta en el catálogo de Shares (ej.: Misiones).</p>
         <p><b>FALTAN_DATOS / CUIT_INVALIDO</b> · el PDF no se leyó bien o no es un resumen de Payway.</p>
         <p><b>Error de Shares</b> · Shares rechazó el comprobante (el mensaje dice por qué). Se corrige y se reenvía.</p>
