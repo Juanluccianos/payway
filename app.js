@@ -1092,15 +1092,20 @@ function pintarLiquidacion(el, f) {
   const b = (sel, fn) => { const x = $(sel); if (x) x.onclick = () => conBoton(x, fn); };
   b('#b-rev', async () => { await recargar(await api(`/api/liquidaciones/${f.id}/revalidar`, { method: 'POST' })); toast('Controlada de nuevo'); });
   b('#b-reab', async () => recargar(await api(`/api/liquidaciones/${f.id}/reabrir`, { method: 'POST' })));
-  b('#b-env', async () => {
-    const r = (await api('/api/shares/enviar', { method: 'POST', body: { ids: [f.id] } })).resultados[0];
-    toast(r.simulado ? 'Simulación OK: el comprobante se armó bien (no se envió).' : r.ok ? (r.resultado === 'duplicado' ? 'Ya existía en Shares (409): quedó marcada como cargada.' : `Cargada en Shares (nro_reg ${r.shares_ref || '—'})`) : `Shares: ${r.message}`, !r.ok);
-    await recargar();
-  });
+  // 1.5.6: se envía por detrás y se vuelve al mes; el resultado llega como aviso
+  const benv = $('#b-env');
+  if (benv) benv.onclick = () => {
+    const volver = '#/mes/' + f.periodo;
+    toast(S.simulacion ? 'Simulando el envío…' : 'Enviando a Shares…'); location.hash = volver;
+    api('/api/shares/enviar', { method: 'POST', body: { ids: [f.id] } }).then(x => { const r = x.resultados[0];
+      toast(r.simulado ? 'Simulación OK: el comprobante se armó bien (no se envió).' : r.ok ? (r.resultado === 'duplicado' ? 'Ya existía en Shares (409): quedó marcada como cargada.' : `Cargada en Shares (nro_reg ${r.shares_ref || '—'})`) : `Shares: ${r.message}`, !r.ok);
+      if (location.hash === volver) router();
+    }).catch(e => toast('No se envió la liquidación: ' + e.message, true));
+  };
   const bx = $('#b-exc');
-  if (bx) bx.onclick = async () => { const motivo = await pedirTexto({ titulo: 'Excluir liquidación', ayuda: 'No se carga en Shares. Queda registrado el motivo y se puede reabrir.', etiqueta: 'Motivo', boton: 'Excluir', minimo: 3 }); if (motivo) conBoton(bx, async () => recargar(await api(`/api/liquidaciones/${f.id}/excluir`, { method: 'POST', body: { motivo } }))); };
+  if (bx) bx.onclick = async () => { const motivo = await pedirTexto({ titulo: 'Excluir liquidación', ayuda: 'No se carga en Shares. Queda registrado el motivo y se puede reabrir.', etiqueta: 'Motivo', boton: 'Excluir', minimo: 3 }); if (motivo) { toast('Liquidación excluida'); location.hash = '#/mes/' + f.periodo; api(`/api/liquidaciones/${f.id}/excluir`, { method: 'POST', body: { motivo } }).catch(e => toast('No se excluyó: ' + e.message, true)); } };
   const bd = $('#b-del');
-  if (bd) bd.onclick = async () => { if (!await confirmar('Se borra de la app y podés volver a subir el PDF.', { boton: 'Borrar', peligro: true })) return; conBoton(bd, async () => { await api('/api/liquidaciones/' + f.id, { method: 'DELETE' }); toast('Borrada'); location.hash = '#/mes/' + f.periodo; }); };
+  if (bd) bd.onclick = async () => { if (!await confirmar('Se borra de la app y podés volver a subir el PDF.', { boton: 'Borrar', peligro: true })) return; toast('Liquidación borrada'); location.hash = '#/mes/' + f.periodo; api('/api/liquidaciones/' + f.id, { method: 'DELETE' }).catch(e => toast('No se borró: ' + e.message, true)); };
   const ba = $('#b-asig');
   if (ba) ba.onclick = () => modalLocal({ direccion: f.direccion }, () => recargar());
 }
