@@ -111,6 +111,31 @@ const rapidaEnCurso = new Set();
 let rapidaRedibujo = null;
 function rapidaClave(path) { let u = ''; try { u = localStorage.getItem('herr_uid') || ''; } catch (e) { /* sin storage */ } return 'rapida:' + u + ':' + path; }
 function rapidaGuardar(k, d) { try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), data: d })); } catch (e) { /* sin lugar: se ignora */ } }
+// ---------------------------------------------------------------------------
+//  Personas: nombre y apellido (como está cargado en el portal) en vez del mail. Se guarda en el
+//  navegador para que las pantallas abran al instante y se renueva por atrás al entrar.
+// ---------------------------------------------------------------------------
+const PERSONAS_K = 'personas_v1:' + location.host;
+let PERSONAS = (() => { try { return JSON.parse(localStorage.getItem(PERSONAS_K) || '{}') || {}; } catch (e) { return {}; } })();
+function persona(x) {
+  const s = String(x ?? '').trim();
+  if (!s) return '';
+  if (!s.includes('@')) return s === 'sistema' ? 'Sistema' : s;
+  const e = s.toLowerCase().replace(/#reemplazado-\d+$/, '');
+  if (PERSONAS[e]) return PERSONAS[e];
+  const yo = S.user;
+  if (yo && String(yo.email || '').toLowerCase() === e && yo.nombre && !String(yo.nombre).includes('@')) return yo.nombre;
+  return e.split('@')[0];
+}
+function cargarPersonas(alCambiar) {
+  return api('/api/personas').then(r => {
+    const nuevo = (r && r.personas) || {};
+    const cambio = JSON.stringify(nuevo) !== JSON.stringify(PERSONAS);
+    PERSONAS = nuevo;
+    try { localStorage.setItem(PERSONAS_K, JSON.stringify(nuevo)); } catch (e) { /* sin lugar */ }
+    if (cambio && alCambiar) alCambiar();
+  }).catch(() => null);
+}
 async function api(path, opts = {}) {
   const metodo = String(opts.method || 'GET').toUpperCase();
   if (metodo !== 'GET') {
@@ -819,6 +844,8 @@ async function iniciar() {
   if (await canjearAcceso() === 'redirigiendo') return;
   if (!S.token) return vistaLogin();
   try { const r = await api('/api/yo'); S.user = r.usuario; S.simulacion = r.modo_simulacion; } catch { return vistaLogin(); }
+  const sinNombres = !Object.keys(PERSONAS).length;
+  cargarPersonas(() => { if (sinNombres) router(); });
   await router();
 }
 window.addEventListener('hashchange', () => { if (S.token) router(); });
@@ -868,7 +895,7 @@ async function vistaInicio(el) {
     </div>` : ''}
     <div class="panel" style="margin-top:16px"><div class="panel-titulo"><h2>Meses</h2><span class="ayuda">Un lote por mes. Si subís un PDF que ya estaba, no se duplica.</span></div>
       <div class="tabla-wrap"><table><thead><tr><th>Mes</th><th>Estado</th><th class="num">PDFs</th><th class="num">Listas</th><th class="num">Para revisar</th><th class="num">Cargadas</th><th class="num">Error Shares</th><th class="num">Total descuentos</th></tr></thead><tbody>
-      ${r.lotes.map(l => `<tr class="click" data-p="${l.periodo}"><td><b>${esc(NombreMes(l.periodo))}</b><small class="sub-celda">abierto por ${esc(String(l.creado_por || '').split('@')[0])} · ${fmtFH(l.creado_at)}</small></td>
+      ${r.lotes.map(l => `<tr class="click" data-p="${l.periodo}"><td><b>${esc(NombreMes(l.periodo))}</b><small class="sub-celda">abierto por ${esc(persona(l.creado_por))} · ${fmtFH(l.creado_at)}</small></td>
         <td>${l.estado === 'cerrado' ? `<span class="badge b-cargada">Cerrado</span>` : (l.n && l.cargadas === l.n - (l.excluidas || 0)) ? '<span class="badge b-ok">Todo cargado</span>' : '<span class="badge b-acc">Abierto</span>'}</td>
         <td class="num">${l.n || 0}</td><td class="num">${l.listas || 0}</td><td class="num">${l.excepciones ? `<b class="txt-neg">${l.excepciones}</b>` : 0}</td><td class="num">${l.cargadas || 0}</td><td class="num">${l.errores_shares ? `<b class="txt-neg">${l.errores_shares}</b>` : 0}</td><td class="num"><b>${$$m(l.total_descuento)}</b></td></tr>`).join('')
         || '<tr><td colspan="8" class="vacio"><span class="grande">Arrancá por el primer mes</span>Arrastrá los PDFs que bajás de Payway y listo.</td></tr>'}
@@ -1055,7 +1082,7 @@ function pintarLiquidacion(el, f) {
         <div class="corr-arch" style="margin-top:10px"><span class="arch arch-grande" title="Copiar el nombre para buscarlo en la carpeta" data-copiar="${esc(f.archivo_nombre || '')}">${ICO.doc}${esc(f.archivo_nombre || '—')}${ICO.copy}</span></div>
         <h2>${esc(f.local?.alias || (f.local?.denominacion || '').replace(/^COMISIONES PAGADAS L\.?\s*/i, '') || f.direccion || 'Liquidación')}</h2>
         <div class="meta"><span>${esc(f.direccion || '')}</span><span>${esc([d.localidad, d.provincia].filter(Boolean).join(', '))}</span><span class="mono">Est. ${esc(f.nro_establecimiento)} · Res. ${esc(f.nro_resumen)}</span><span>Emitida ${fmtF(f.fecha_emision)}</span>
-          <span>Subida por ${esc(String(f.creado_por || '').split('@')[0])} · ${fmtFH(f.creado_at)}</span>${f.shares_ref ? `<span>Shares nro_reg <b class="mono">${esc(f.shares_ref)}</b></span>` : ''}</div>
+          <span>Subida por ${esc(persona(f.creado_por))} · ${fmtFH(f.creado_at)}</span>${f.shares_ref ? `<span>Shares nro_reg <b class="mono">${esc(f.shares_ref)}</b></span>` : ''}</div>
         <div class="total"><b>${$$m(f.total_descuento)}</b><span class="tag">Total descuento</span>${f.local ? `<span class="tag mono">${esc(f.local.codigo_concepto)} · ${esc(f.local.denominacion || '')}</span>` : ''}</div>
         ${f.estado === 'excluida' ? `<p class="small txt-neg" style="margin:10px 0 0">Excluida: ${esc(f.excluida_motivo || '')}</p>` : ''}
         ${f.estado === 'error_shares' ? `<p class="small txt-neg" style="margin:10px 0 0"><b>Shares respondió HTTP ${esc(f.shares_http || '—')}:</b> ${esc(f.shares_msg || '')}</p>` : ''}
@@ -1082,7 +1109,7 @@ function pintarLiquidacion(el, f) {
           ${f.shares_respuesta ? `<h3 style="margin-top:12px">Respuesta de Shares</h3><pre class="json">${esc(JSON.stringify(f.shares_respuesta, null, 2))}</pre>` : ''}</div></div>
         <div class="tab hidden" data-tab="hist"><ul class="pasos-liq">${f.eventos.slice().reverse().map(htmlPaso).join('') || '<li class="muted small">Sin movimientos.</li>'}</ul>
           <div class="tabla-wrap"><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Acción</th><th>Antes → Después</th></tr></thead><tbody>
-          ${f.auditoria.map(a => `<tr><td class="small mono">${fmtFH(a.ts)}</td><td class="small">${esc(a.usuario)}</td><td class="small">${esc(a.accion)}</td><td class="small mono">${esc(a.valor_anterior ?? '')} → ${esc(a.valor_nuevo ?? '')}</td></tr>`).join('') || '<tr><td colspan="4" class="vacio">Sin cambios.</td></tr>'}</tbody></table></div></div>
+          ${f.auditoria.map(a => `<tr><td class="small mono">${fmtFH(a.ts)}</td><td class="small">${esc(persona(a.usuario))}</td><td class="small">${esc(a.accion)}</td><td class="small mono">${esc(a.valor_anterior ?? '')} → ${esc(a.valor_nuevo ?? '')}</td></tr>`).join('') || '<tr><td colspan="4" class="vacio">Sin cambios.</td></tr>'}</tbody></table></div></div>
       </section>
       ${bots.length ? `<div class="barra-acciones">${bots.map(([bid, html, cls]) => `<button class="btn ${cls}" id="${bid}">${html}</button>`).join('')}</div>` : ''}
     </div>
@@ -1280,7 +1307,7 @@ async function adminUsuariosViejo(el) {
 async function adminAuditoria(el) {
   const r = await api('/api/auditoria');
   el.innerHTML = `<div class="tabla-wrap" style="max-height:65vh"><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Acción</th><th>Antes → Después</th></tr></thead><tbody>
-    ${r.auditoria.map(a => `<tr><td class="small mono">${fmtFH(a.ts)}</td><td class="small">${esc(a.usuario)}</td><td class="small">${a.entidad === 'liquidacion' ? `<a href="#/liq/${esc(a.entidad_id)}">liquidación #${esc(a.entidad_id)}</a>` : esc(`${a.entidad} ${a.entidad_id}`)}</td><td class="small">${esc(a.accion)}</td><td class="small mono">${esc(String(a.valor_anterior ?? '').slice(0, 80))} → ${esc(String(a.valor_nuevo ?? '').slice(0, 80))}</td></tr>`).join('')}
+    ${r.auditoria.map(a => `<tr><td class="small mono">${fmtFH(a.ts)}</td><td class="small">${esc(persona(a.usuario))}</td><td class="small">${a.entidad === 'liquidacion' ? `<a href="#/liq/${esc(a.entidad_id)}">liquidación #${esc(a.entidad_id)}</a>` : esc(`${a.entidad} ${a.entidad_id}`)}</td><td class="small">${esc(a.accion)}</td><td class="small mono">${esc(String(a.valor_anterior ?? '').slice(0, 80))} → ${esc(String(a.valor_nuevo ?? '').slice(0, 80))}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -1290,7 +1317,7 @@ async function adminAuditoria(el) {
 async function vistaMiCuenta(el) {
   if (S.user.central) {
     const inst = typeof bloqueInstalar === 'function' ? bloqueInstalar() : '';
-    el.innerHTML = `<div class="encabezado"><div><h1>Mi cuenta</h1><p>${esc(S.user.email)} · rol ${esc(S.user.rol)}</p></div></div>
+    el.innerHTML = `<div class="encabezado"><div><h1>Mi cuenta</h1><p>${esc(persona(S.user.email))} · ${esc(S.user.email)} · rol ${esc(S.user.rol)}</p></div></div>
       ${inst}
       <div class="panel panel-pad" style="max-width:560px"><h2 style="margin-bottom:12px">Usuario y contraseña</h2>
         <p class="muted">Usás el mismo usuario en todas las herramientas de Lucciano's. La contraseña y los permisos se manejan desde el portal.</p>
@@ -1298,7 +1325,7 @@ async function vistaMiCuenta(el) {
     if (typeof montarInstalar === 'function') montarInstalar(el);
     return;
   }
-  el.innerHTML = `<div class="encabezado"><div><h1>Mi cuenta</h1><p>${esc(S.user.email)} · rol ${esc(S.user.rol)}</p></div></div>
+  el.innerHTML = `<div class="encabezado"><div><h1>Mi cuenta</h1><p>${esc(persona(S.user.email))} · ${esc(S.user.email)} · rol ${esc(S.user.rol)}</p></div></div>
     <div class="panel panel-pad" style="max-width:560px"><h2 style="margin-bottom:12px">Doble factor</h2>
       ${S.user.totp_activo ? '<p><span class="badge b-ok">Activo</span> Te vamos a pedir el código de tu app autenticadora al ingresar.</p>'
       : '<p class="muted">Usá Google Authenticator, Microsoft Authenticator o similar.</p><button class="btn btn-negro" id="b-2fa">Activar doble factor</button><div id="c-2fa"></div>'}
